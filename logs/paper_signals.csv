@@ -1,0 +1,2 @@
+logged_at,candle_time,symbol,timeframe,horizon_bars,close_price,p_up_pct,p_down_pct,breakeven_pct,threshold_pct,action,stop_loss_price,target_price,actual_outcome
+2026-12-21 19:35:16,2026-12-21 12:00:00,SBIN.NS,4h,1,20267.47,40.77,23.28,57.45,58.95,NO_TRADE,,,PENDING

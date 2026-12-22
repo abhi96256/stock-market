@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Trading CRM</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192233;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 240px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .brand {
+      font-size: 17px;
+      font-weight: 700;
+      padding: 6px 10px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
+    }
+    .brand span { color: var(--green); }
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover { background: var(--panel-2); color: var(--text); }
+    .nav-btn.active {
+      background: rgba(59, 130, 246, 0.15);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #fff;
+    }
+    .main {
+      flex: 1;
+      padding: 26px 32px;
+      overflow-y: auto;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 22px;
+    }
+    .header h1 { font-size: 22px; font-weight: 600; }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    input, select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
+    .btn-win { background: rgba(16,185,129,0.2); color: var(--green); }
+    .btn-loss { background: rgba(239,68,68,0.2); color: var(--red); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .kpi .k-label { font-size: 12px; color: var(--muted); }
+    .kpi .k-val { font-size: 20px; font-weight: 700; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .b-long { background: rgba(16,185,129,0.18); color: var(--green); }
+    .b-short { background: rgba(239,68,68,0.18); color: var(--red); }
+    .b-none { background: rgba(139,155,180,0.15); color: var(--muted); }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .section { display: none; }
+    .section.active { display: block; }
+    .status-bar { font-size: 12px; color: var(--amber); margin-top: 10px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Algo<span>CRM</span> 1H/4H</div>
+    <button class="nav-btn active" onclick="showTab('scan', this)">Watchlist Scanner</button>
+    <button class="nav-btn" onclick="showTab('backtest', this)">Backtest Lab</button>
+    <button class="nav-btn" onclick="showTab('rule', this)">Rule Strategy (EMA/VWAP)</button>
+    <button class="nav-btn" onclick="showTab('opt', this)">Strategy Optimizer</button>
+    <button class="nav-btn" onclick="showTab('signal', this)">Live Signal</button>
+    <button class="nav-btn" onclick="showTab('logs', this)">Paper Trade Journal</button>
+    <button class="nav-btn" onclick="showTab('breakeven', this)">Breakeven Math</button>
+  </aside>
+
+  <main class="main">
+    <!-- MODULE 1: SCANNER -->
+    <section id="tab-scan" class="section active">
+      <div class="header">
+        <div>
+          <h1>Watchlist Scanner</h1>
+          <div class="sub">Sabhi stocks ko ek click me scan karo — Entry, SL, Target aur Profit Factor ke saath</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="controls">
+          <div class="field">
+            <label>Timeframe</label>
+            <select id="scan-tf">
+              <option value="4h" selected>4 Hour (Recommended)</option>
+              <option value="1h">1 Hour</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Round-Trip Cost</label>
+            <input id="scan-cost" type="number" step="0.0001" value="0.0005" style="width:110px" />
+          </div>
+          <div class="field" style="flex:1; min-width:240px">
+            <label>Custom Watchlist (blank = default 12 Nifty stocks)</label>
+            <input id="scan-list" type="text" placeholder="e.g. RELIANCE.NS, SBIN.NS, HDFCBANK.NS" />
+          </div>
+          <button class="btn" id="btn-scan" onclick="runScan()">Scan All Stocks</button>
+        </div>
+        <div class="status-bar" id="scan-status"></div>
+      </div>
+      <div class="card" style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th><th>Action</th><th>Entry</th><th>Stop-Loss</th><th>Target</th>
+              <th>P(UP)</th><th>P(DOWN)</th><th>Required</th><th>Hist. PF</th>
+            </tr>
+          </thead>
+          <tbody id="scan-body">
+            <tr><td colspan="9" style="color:var(--muted)">Click "Scan All Stocks" to start...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODULE 2: BACKTEST LAB -->
+    <section id="tab-backtest" class="section">
+      <div class="header">
+        <div>
+          <h1>Backtest Lab</h1>
+          <div class="sub">Walk-forward test (costs & stop-loss kaatne ke baad asli net performance)</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="controls">
+          <div class="field">
+            <label>Symbol</label>
+            <input id="bt-sym" type="text" value="^NSEI" />
+          </div>
+          <div class="field">
+            <label>Timeframe</label>
+            <select id="bt-tf">
+              <option value="4h" selected>4 Hour</option>
+              <option value="1h">1 Hour</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Round-Trip Cost</label>
+            <input id="bt-cost" type="number" step="0.0001" value="0.0005" style="width:110px" />
+          </div>
+          <button class="btn" id="btn-bt" onclick="runBacktest()">Run Backtest</button>
+        </div>
+        <div style="border-top:1px solid var(--border); margin-top:14px; padding-top:14px;" class="controls">
+          <div class="field">
+            <label>Ya apni CSV file upload karein (Date, Open, High, Low, Close, Volume)</label>
+            <input id="csv-file" type="file" accept=".csv" />
+          </div>
+          <div class="field">
+            <label>CSV Resample</label>
+            <select id="csv-tf">
+              <option value="as_is" selected>Keep As-Is</option>
+              <option value="3min">3 Min</option>
+              <option value="5min">5 Min</option>
+              <option value="15min">15 Min</option>
+              <option value="30min">30 Min</option>
+              <option value="1h">1 Hour</option>
+              <option value="4h">4 Hour</option>
+              <option value="1d">1 Day</option>
+            </select>
+          </div>
+          <button class="btn" id="btn-csv" onclick="runCsvBacktest()">Backtest Uploaded CSV</button>
+        </div>
+        <div class="status-bar" id="bt-status"></div>
+      </div>
+      <div class="grid" id="bt-kpis"></div>
+      <div class="card" style="overflow-x:auto">
+        <h3 style="font-size:15px; margin-bottom:12px">Recent Out-of-Sample Trades</h3>
+        <table>
+          <thead>
+            <tr><th>Timestamp</th><th>Side</th><th>Entry</th><th>P(UP)</th><th>Stopped Out</th><th>Net Return</th></tr>
+          </thead>
+          <tbody id="bt-trades">
+            <tr><td colspan="6" style="color:var(--muted)">Run backtest to view trades...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODULE 2B: RULE STRATEGY (EMA9/21 + VWAP + MACD) -->
+    <section id="tab-rule" class="section">
+      <div class="header">
+        <div>
+          <h1>Rule Strategy (EMA 9/21 + VWAP + MACD)</h1>
+          <div class="sub">Sirf 3 exact conditions: EMA(9) cross above EMA(21) &bull; Close &gt; VWAP &bull; MACD &gt; Threshold</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="controls">
+          <div class="field">
+            <label>CSV File (blank = ^NSEI live)</label>
+            <input id="rule-file" type="file" accept=".csv" />
+          </div>
+          <div class="field">
+            <label>Timeframe</label>
+            <select id="rule-tf">
+              <option value="3min">3 Min</option>
+              <option value="5min" selected>5 Min</option>
+              <option value="15min">15 Min</option>
+              <option value="30min">30 Min</option>
+              <option value="1h">1 Hour</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>MACD &gt;</label>
+            <input id="rule-macd" type="number" step="1" value="10" style="width:80px" />
+          </div>
+          <div class="field">
+            <label>SL/Target Unit</label>
+            <select id="rule-unit" onchange="onRuleUnitChange()">
+              <option value="points" selected>Points</option>
+              <option value="pct">%</option>
+            </select>
+          </div>
+          <div class="field">
+            <label id="lbl-rule-sl">SL (Points)</label>
+            <input id="rule-sl" type="number" step="0.1" value="20" style="width:80px" />
+          </div>
+          <div class="field">
+            <label id="lbl-rule-tgt">Target (Points)</label>
+            <input id="rule-tgt" type="number" step="0.1" value="40" style="width:80px" />
+          </div>
+          <div class="field">
+            <label>Brokerage (%)</label>
+            <input id="rule-brok" type="number" step="0.01" value="0.03" style="width:85px" />
+          </div>
+          <div class="field">
+            <label>Slippage (%)</label>
+            <input id="rule-slip" type="number" step="0.01" value="0.02" style="width:85px" />
+          </div>
+          <button class="btn" id="btn-rule" onclick="runRuleBacktest()">Run Rule Backtest</button>
+        </div>
+        <div class="status-bar" id="rule-status"></div>
+      </div>
+      <div class="grid" id="rule-kpis"></div>
+      <div class="card" id="rule-chart-box" style="display:none">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+          <h3 style="font-size:15px">Equity Curve (Net Return %)</h3>
+          <div id="rule-ind" style="font-size:12px; color:var(--muted)"></div>
+        </div>
+        <svg id="rule-svg" viewBox="0 0 800 180" style="width:100%; height:180px; background:var(--bg); border-radius:8px"></svg>
+      </div>
+      <div class="card" style="overflow-x:auto">
+        <h3 style="font-size:15px; margin-bottom:12px">Recent Rule Trades</h3>
+        <table>
+          <thead>
+            <tr><th>Entry Time</th><th>Exit Time</th><th>Entry</th><th>Exit</th><th>EMA 9</th><th>EMA 21</th><th>VWAP</th><th>MACD</th><th>Exit Reason</th><th>Net Return</th></tr>
+          </thead>
+          <tbody id="rule-trades">
+            <tr><td colspan="10" style="color:var(--muted)">Run rule backtest to view trades...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODULE 2C: STRATEGY OPTIMIZER (CONDITION FINDER) -->
+    <section id="tab-opt" class="section">
+      <div class="header">
+        <div>
+          <h1>Strategy Optimizer &amp; Condition Finder</h1>
+          <div class="sub">Software khud 60+ combinations (Train vs Unseen Test) check karke batayega ki kis condition me asli profit hai</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="controls">
+          <div class="field">
+            <label>CSV File (blank = ^NSEI live)</label>
+            <input id="opt-file" type="file" accept=".csv" />
+          </div>
+          <div class="field">
+            <label>Timeframe</label>
+            <select id="opt-tf">
+              <option value="all" selected>All (Auto Best)</option>
+              <option value="3min">3 Min</option>
+              <option value="5min">5 Min</option>
+              <option value="15min">15 Min</option>
+              <option value="30min">30 Min</option>
+              <option value="1h">1 Hour</option>
+              <option value="4h">4 Hour</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Direction</label>
+            <select id="opt-side">
+              <option value="both" selected>Both (LONG + SHORT)</option>
+              <option value="long">LONG Only</option>
+              <option value="short">SHORT Only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Risk Style</label>
+            <select id="opt-risk">
+              <option value="scalp">Scalp (15–25 pts SL)</option>
+              <option value="balanced" selected>Balanced (25–50 pts SL)</option>
+              <option value="swing">Swing (50–100 pts SL)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Brokerage (%)</label>
+            <input id="opt-brok" type="number" step="0.01" value="0.03" style="width:85px" />
+          </div>
+          <div class="field">
+            <label>Slippage (%)</label>
+            <input id="opt-slip" type="number" step="0.01" value="0.02" style="width:85px" />
+          </div>
+          <div class="field">
+            <label>Min Test Trades</label>
+            <input id="opt-min" type="number" step="5" value="15" style="width:90px" />
+          </div>
+          <button class="btn" id="btn-opt" onclick="runOptimizer()">Find Best Conditions</button>
+        </div>
+        <div class="status-bar" id="opt-status"></div>
+      </div>
+      <div class="card" id="opt-best" style="display:none; border-color:rgba(16,185,129,0.5)"></div>
+      <div class="card" style="overflow-x:auto">
+        <h3 style="font-size:15px; margin-bottom:12px">Top Ranked Strategies (Sorted by Unseen Test Profit Factor)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Strategy &amp; Exact Condition</th><th>Side</th><th>TF</th><th>SL / TGT (Pts)</th>
+              <th>Train PnL</th><th>Test Trades</th><th>Test Win%</th>
+              <th>Test PnL</th><th>Test PF</th><th>Max DD</th><th>Avg Win / Loss</th><th>Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="opt-body">
+            <tr><td colspan="12" style="color:var(--muted)">Click "Find Best Conditions" to auto-search...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODULE 3: LIVE SIGNAL -->
+    <section id="tab-signal" class="section">
+      <div class="header">
+        <div>
+          <h1>Live Signal &amp; Entry/Exit Card</h1>
+          <div class="sub">Kisi ek stock ka exact Entry, Stop-Loss, Target aur Exit Time check karein</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="controls">
+          <div class="field">
+            <label>Symbol</label>
+            <input id="sig-sym" type="text" value="SBIN.NS" />
+          </div>
+          <div class="field">
+            <label>Timeframe</label>
+            <select id="sig-tf">
+              <option value="4h" selected>4 Hour</option>
+              <option value="1h">1 Hour</option>
+            </select>
+          </div>
+          <button class="btn" id="btn-sig" onclick="runSignal()">Get Signal</button>
+        </div>
+        <div class="status-bar" id="sig-status"></div>
+      </div>
+      <div class="grid" id="sig-card"></div>
+    </section>
+
+    <!-- MODULE 4: PAPER TRADE JOURNAL -->
+    <section id="tab-logs" class="section">
+      <div class="header">
+        <div>
+          <h1>Paper Trade Journal (CRM)</h1>
+          <div class="sub">Saved signals aur unka WIN / LOSS tracking (`logs/paper_signals.csv`)</div>
+        </div>
+        <button class="btn" onclick="loadLogs()">Refresh</button>
+      </div>
+      <div class="card" style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Logged At</th><th>Symbol</th><th>TF</th><th>Action</th>
+              <th>Entry</th><th>SL</th><th>Target</th><th>P(UP)</th><th>Outcome</th><th>Mark</th>
+            </tr>
+          </thead>
+          <tbody id="logs-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MODULE 5: BREAKEVEN CALCULATOR -->
+    <section id="tab-breakeven" class="section">
+      <div class="header">
+        <div>
+          <h1>Breakeven Math Calculator</h1>
+          <div class="sub">Dekho kitne % move aur cost pe aapko kitni accuracy chahiye</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="controls">
+          <div class="field">
+            <label>Typical Move (e.g. 0.0028 = 0.28%)</label>
+            <input id="be-move" type="number" step="0.0002" value="0.0034" oninput="calcBreakeven()" />
+          </div>
+          <div class="field">
+            <label>Round-Trip Cost (e.g. 0.0005 = 0.05%)</label>
+            <input id="be-cost" type="number" step="0.0001" value="0.0005" oninput="calcBreakeven()" />
+          </div>
+        </div>
+      </div>
+      <div class="grid" id="be-kpis"></div>
+    </section>
+  </main>
+
+  <script>
+    function showTab(name, btn) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+      if (name === 'logs') loadLogs();
+      if (name === 'breakeven') calcBreakeven();
+    }
+
+    function actionBadge(act) {
+      if (act === 'LONG') return '<span class="badge b-long">LONG</span>';
+      if (act === 'SHORT') return '<span class="badge b-short">SHORT</span>';
+      return '<span class="badge b-none">NO_TRADE</span>';
+    }
+
+    async function runScan() {
+      const btn = document.getElementById('btn-scan');
+      const status = document.getElementById('scan-status');
+      btn.disabled = true;
+      status.textContent = 'Scanning watchlist (downloading candles & running walk-forward LightGBM)...';
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            timeframe: document.getElementById('scan-tf').value,
+            cost: parseFloat(document.getElementById('scan-cost').value),
+            watchlist: document.getElementById('scan-list').value
+          })
+        });
+        const data = await res.json();
+        const tbody = document.getElementById('scan-body');
+        tbody.innerHTML = data.items.map(r => `
+          <tr>
+            <td><strong>${r.symbol}</strong></td>
+            <td>${actionBadge(r.action)}</td>
+            <td>${r.entry}</td>
+            <td>${r.sl ?? '-'}</td>
+            <td>${r.target ?? '-'}</td>
+            <td>${r.p_up_pct}%</td>
+            <td>${r.p_down_pct}%</td>
+            <td>${r.req_pct}%</td>
+            <td class="${r.profit_factor >= 1.15 ? 'pos' : ''}">${r.profit_factor}</td>
+          </tr>
+        `).join('');
+        status.textContent = `Done (${data.items.length} symbols scanned).` + (data.errors.length ? ` Skipped: ${data.errors.join('; ')}` : '');
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderBacktestResult(d) {
+      document.getElementById('bt-kpis').innerHTML = `
+        <div class="kpi"><div class="k-label">Net Return (After Cost)</div><div class="k-val ${d.total_net_return_pct >= 0 ? 'pos' : 'neg'}">${d.total_net_return_pct}%</div></div>
+        <div class="kpi"><div class="k-label">Profit Factor</div><div class="k-val">${d.profit_factor}</div></div>
+        <div class="kpi"><div class="k-label">Win Rate</div><div class="k-val">${d.win_rate_pct}%</div></div>
+        <div class="kpi"><div class="k-label">Max Drawdown</div><div class="k-val neg">${d.max_drawdown_pct}%</div></div>
+        <div class="kpi"><div class="k-label">Trades (L / S)</div><div class="k-val">${d.total_trades} (${d.long_trades}/${d.short_trades})</div></div>
+        <div class="kpi"><div class="k-label">Breakeven / Req</div><div class="k-val">${d.breakeven_pct}% / ${d.threshold_pct}%</div></div>
+      `;
+      document.getElementById('bt-trades').innerHTML = d.recent_trades.map(t => `
+        <tr>
+          <td>${t.timestamp}</td>
+          <td>${actionBadge(t.side)}</td>
+          <td>${t.entry_price}</td>
+          <td>${t.p_up_pct}%</td>
+          <td>${t.stopped_out ? 'YES' : 'NO'}</td>
+          <td class="${t.net_return_pct >= 0 ? 'pos' : 'neg'}">${t.net_return_pct}%</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6">No trades triggered.</td></tr>';
+    }
+
+    async function runBacktest() {
+      const btn = document.getElementById('btn-bt');
+      const status = document.getElementById('bt-status');
+      btn.disabled = true;
+      status.textContent = 'Running walk-forward backtest...';
+      try {
+        const res = await fetch('/api/backtest', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            symbol: document.getElementById('bt-sym').value.trim(),
+            timeframe: document.getElementById('bt-tf').value,
+            cost: parseFloat(document.getElementById('bt-cost').value)
+          })
+        });
+        const d = await res.json();
+        renderBacktestResult(d);
+        status.textContent = `Completed on ${d.symbol} (${d.timeframe}, source=${d.source}, ${d.total_bars} OOS bars).`;
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runCsvBacktest() {
+      const fileInput = document.getElementById('csv-file');
+      const status = document.getElementById('bt-status');
+      const btn = document.getElementById('btn-csv');
+      if (!fileInput.files.length) {
+        status.textContent = 'Please select a .csv file first.';
+        return;
+      }
+      const file = fileInput.files[0];
+      btn.disabled = true;
+      status.textContent = `Reading ${file.name} and running walk-forward backtest...`;
+      try {
+        const csvText = await file.text();
+        const res = await fetch('/api/backtest-csv', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            filename: file.name,
+            csv_text: csvText,
+            timeframe: document.getElementById('csv-tf').value,
+            cost: parseFloat(document.getElementById('bt-cost').value)
+          })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const d = await res.json();
+        renderBacktestResult(d);
+        status.textContent = `Completed on ${d.symbol} (${d.timeframe}, ${d.total_bars} OOS bars).`;
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function onRuleUnitChange() {
+      const unit = document.getElementById('rule-unit').value;
+      const sl = document.getElementById('rule-sl');
+      const tgt = document.getElementById('rule-tgt');
+      if (unit === 'points') {
+        document.getElementById('lbl-rule-sl').textContent = 'SL (Points)';
+        document.getElementById('lbl-rule-tgt').textContent = 'Target (Points)';
+        sl.value = '20';
+        tgt.value = '40';
+      } else {
+        document.getElementById('lbl-rule-sl').textContent = 'SL (%)';
+        document.getElementById('lbl-rule-tgt').textContent = 'Target (%)';
+        sl.value = '0.4';
+        tgt.value = '0.8';
+      }
+    }
+
+    async function runRuleBacktest() {
+      const btn = document.getElementById('btn-rule');
+      const status = document.getElementById('rule-status');
+      const fileInput = document.getElementById('rule-file');
+      btn.disabled = true;
+      status.textContent = 'Calculating EMA(9), EMA(21), VWAP, MACD and running backtest...';
+      try {
+        let csvText = '';
+        let filename = '';
+        if (fileInput.files.length) {
+          csvText = await fileInput.files[0].text();
+          filename = fileInput.files[0].name;
+        }
+        const unit = document.getElementById('rule-unit').value;
+        const slRaw = parseFloat(document.getElementById('rule-sl').value);
+        const tgtRaw = parseFloat(document.getElementById('rule-tgt').value);
+        const res = await fetch('/api/rule-backtest', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            timeframe: document.getElementById('rule-tf').value,
+            macd_min: parseFloat(document.getElementById('rule-macd').value),
+            stop_loss_val: unit === 'points' ? slRaw : slRaw / 100.0,
+            target_val: unit === 'points' ? tgtRaw : tgtRaw / 100.0,
+            sl_tgt_unit: unit,
+            brokerage_pct: parseFloat(document.getElementById('rule-brok').value),
+            slippage_pct: parseFloat(document.getElementById('rule-slip').value),
+            csv_text: csvText,
+            filename
+          })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const d = await res.json();
+        document.getElementById('rule-kpis').innerHTML = `
+          <div class="kpi"><div class="k-label">Total PnL (After Cost)</div><div class="k-val ${d.total_net_return_pct >= 0 ? 'pos' : 'neg'}">${d.total_net_return_pct}%</div></div>
+          <div class="kpi"><div class="k-label">Max Drawdown</div><div class="k-val">${d.max_drawdown_pct}%</div></div>
+          <div class="kpi"><div class="k-label">Profitable Trades</div><div class="k-val">${d.win_rate_pct}% (${d.winning_trades}/${d.total_trades})</div></div>
+          <div class="kpi"><div class="k-label">Profit Factor</div><div class="k-val ${d.profit_factor >= 1.5 ? 'pos' : ''}">${d.profit_factor}</div></div>
+        `;
+        const lv = d.latest_values;
+        document.getElementById('rule-ind').textContent =
+          `Latest => Close: ${lv.close} | EMA9: ${lv.ema9} | EMA21: ${lv.ema21} | VWAP: ${lv.vwap} | MACD: ${lv.macd}`;
+        renderEquitySvg(d.equity_curve);
+        document.getElementById('rule-trades').innerHTML = d.recent_trades.map(t => `
+          <tr>
+            <td>${t.entry_time}</td>
+            <td>${t.exit_time}</td>
+            <td>${t.entry_price}</td>
+            <td>${t.exit_price}</td>
+            <td>${t.ema9}</td>
+            <td>${t.ema21}</td>
+            <td>${t.vwap}</td>
+            <td>${t.macd}</td>
+            <td>${t.reason}</td>
+            <td class="${t.net_return_pct >= 0 ? 'pos' : 'neg'}">${t.net_return_pct}%</td>
+          </tr>
+        `).join('') || '<tr><td colspan="10">No trades triggered with current MACD threshold.</td></tr>';
+        status.textContent = `Completed on ${d.symbol} (${d.timeframe}, ${d.total_bars} bars).`;
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderEquitySvg(curve) {
+      const box = document.getElementById('rule-chart-box');
+      const svg = document.getElementById('rule-svg');
+      if (!curve || curve.length < 2) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const vals = curve.map(p => p.equity_pct);
+      const minV = Math.min(0, ...vals);
+      const maxV = Math.max(0.1, ...vals);
+      const span = (maxV - minV) || 1;
+      const pts = curve.map((p, i) => {
+        const x = 20 + (i / (curve.length - 1)) * 760;
+        const y = 160 - ((p.equity_pct - minV) / span) * 140;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const last = vals[vals.length - 1];
+      const color = last >= 0 ? '#10b981' : '#ef4444';
+      const zeroY = 160 - ((0 - minV) / span) * 140;
+      svg.innerHTML = `
+        <line x1="20" y1="${zeroY.toFixed(1)}" x2="780" y2="${zeroY.toFixed(1)}" stroke="#263248" stroke-dasharray="4" />
+        <polyline fill="none" stroke="${color}" stroke-width="2.5" points="${pts}" />
+      `;
+    }
+
+    function verdictBadge(v) {
+      if (v === 'STRONG_EDGE') return '<span class="badge b-long">STRONG_EDGE</span>';
+      if (v === 'MILD_EDGE') return '<span class="badge" style="background:rgba(245,158,11,0.2);color:var(--amber)">MILD_EDGE</span>';
+      return '<span class="badge b-short">NO_EDGE</span>';
+    }
+
+    async function runOptimizer() {
+      const btn = document.getElementById('btn-opt');
+      const status = document.getElementById('opt-status');
+      const fileInput = document.getElementById('opt-file');
+      const bestBox = document.getElementById('opt-best');
+      btn.disabled = true;
+      bestBox.style.display = 'none';
+      status.textContent = 'Testing 60+ condition & SL/Target combinations across timeframes (Train 60% vs Unseen Test 40%)...';
+      try {
+        let csvText = '';
+        let filename = '';
+        if (fileInput.files.length) {
+          csvText = await fileInput.files[0].text();
+          filename = fileInput.files[0].name;
+        }
+        const res = await fetch('/api/optimize', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            timeframe: document.getElementById('opt-tf').value,
+            side: document.getElementById('opt-side').value,
+            risk_style: document.getElementById('opt-risk').value,
+            brokerage_pct: parseFloat(document.getElementById('opt-brok').value),
+            slippage_pct: parseFloat(document.getElementById('opt-slip').value),
+            min_oos_trades: parseInt(document.getElementById('opt-min').value, 10),
+            csv_text: csvText,
+            filename
+          })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const d = await res.json();
+        const items = d.candidates || [];
+        if (items.length) {
+          const top = items[0];
+          bestBox.style.display = 'block';
+          bestBox.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+              <strong style="font-size:15px">#1 Best Condition Found: ${top.name} (${top.side} | ${top.timeframe})</strong>
+              ${verdictBadge(top.verdict)}
+            </div>
+            <div style="font-size:13px; color:var(--text); margin-bottom:6px"><strong>Exact Rule:</strong> ${top.conditions_text}</div>
+            <div style="font-size:13px; color:var(--muted)">
+              SL: <strong>${top.sl_points} pts</strong> | Target: <strong>${top.target_points} pts</strong> |
+              Unseen Test PnL: <strong class="${top.oos_pnl_pct >= 0 ? 'pos' : 'neg'}">${top.oos_pnl_pct}%</strong> |
+              PF: <strong>${top.oos_profit_factor}</strong> | Win Rate: <strong>${top.oos_win_rate_pct}%</strong> (${top.oos_trades} trades) |
+              Max DD: <strong>${top.oos_max_dd_pct}%</strong>
+            </div>
+          `;
+        }
+        document.getElementById('opt-body').innerHTML = items.map(c => `
+          <tr>
+            <td><strong>${c.name}</strong><div style="font-size:11px; color:var(--muted)">${c.conditions_text}</div></td>
+            <td>${actionBadge(c.side)}</td>
+            <td>${c.timeframe}</td>
+            <td>${c.sl_points} / ${c.target_points}</td>
+            <td class="${c.train_pnl_pct >= 0 ? 'pos' : 'neg'}">${c.train_pnl_pct}% (${c.train_trades})</td>
+            <td>${c.oos_trades}</td>
+            <td>${c.oos_win_rate_pct}%</td>
+            <td class="${c.oos_pnl_pct >= 0 ? 'pos' : 'neg'}">${c.oos_pnl_pct}%</td>
+            <td><strong>${c.oos_profit_factor}</strong></td>
+            <td>${c.oos_max_dd_pct}%</td>
+            <td><span class="pos">${c.avg_win_pct}%</span> / <span class="neg">${c.avg_loss_pct}%</span></td>
+            <td>${verdictBadge(c.verdict)}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="12">No strategies met minimum trade count.</td></tr>';
+        status.textContent = `Optimization complete on ${d.symbol} (total cost=${d.cost_pct}% per round-trip).`;
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runSignal() {
+      const btn = document.getElementById('btn-sig');
+      const status = document.getElementById('sig-status');
+      btn.disabled = true;
+      status.textContent = 'Checking latest candle signal...';
+      try {
+        const res = await fetch('/api/signal', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            symbol: document.getElementById('sig-sym').value.trim(),
+            timeframe: document.getElementById('sig-tf').value
+          })
+        });
+        const s = await res.json();
+        document.getElementById('sig-card').innerHTML = `
+          <div class="kpi"><div class="k-label">Action</div><div class="k-val">${actionBadge(s.action)}</div></div>
+          <div class="kpi"><div class="k-label">Entry Price</div><div class="k-val">${s.entry}</div></div>
+          <div class="kpi"><div class="k-label">Stop-Loss</div><div class="k-val neg">${s.sl ?? '-'}</div></div>
+          <div class="kpi"><div class="k-label">Target</div><div class="k-val pos">${s.target ?? '-'}</div></div>
+          <div class="kpi"><div class="k-label">P(UP) / P(DOWN)</div><div class="k-val">${s.p_up_pct}% / ${s.p_down_pct}%</div></div>
+          <div class="kpi"><div class="k-label">Max Exit Rule</div><div class="k-val" style="font-size:14px">Next ${s.timeframe} candle close</div></div>
+        `;
+        status.textContent = `Candle: ${s.candle_time} | Required >= ${s.threshold_pct}% | Hist. PF: ${s.profit_factor} (Logged to CSV)`;
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadLogs() {
+      const res = await fetch('/api/logs');
+      const data = await res.json();
+      const tbody = document.getElementById('logs-body');
+      tbody.innerHTML = data.rows.map(r => `
+        <tr>
+          <td>${r.logged_at}</td>
+          <td><strong>${r.symbol}</strong></td>
+          <td>${r.timeframe}</td>
+          <td>${actionBadge(r.action)}</td>
+          <td>${r.close_price}</td>
+          <td>${r.stop_loss_price || '-'}</td>
+          <td>${r.target_price || '-'}</td>
+          <td>${r.p_up_pct}%</td>
+          <td><strong>${r.actual_outcome}</strong></td>
+          <td>
+            <button class="btn-sm btn-win" onclick="markOutcome(${r.row_index}, 'WIN')">WIN</button>
+            <button class="btn-sm btn-loss" onclick="markOutcome(${r.row_index}, 'LOSS')">LOSS</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="10" style="color:var(--muted)">No logged signals yet.</td></tr>';
+    }
+
+    async function markOutcome(idx, outcome) {
+      await fetch('/api/logs/outcome', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({row_index: idx, outcome})
+      });
+      loadLogs();
+    }
+
+    async function calcBreakeven() {
+      const move = document.getElementById('be-move').value;
+      const cost = document.getElementById('be-cost').value;
+      const res = await fetch(`/api/breakeven?move=${move}&cost=${cost}`);
+      const d = await res.json();
+      document.getElementById('be-kpis').innerHTML = `
+        <div class="kpi"><div class="k-label">Typical Move</div><div class="k-val">${d.typical_move_pct}%</div></div>
+        <div class="kpi"><div class="k-label">Cost Share</div><div class="k-val">${d.cost_share_pct}%</div></div>
+        <div class="kpi"><div class="k-label">Breakeven Accuracy</div><div class="k-val">${d.breakeven_pct}%</div></div>
+        <div class="kpi"><div class="k-label">Recommended Threshold</div><div class="k-val pos">${d.threshold_pct}%</div></div>
+      `;
+    }
+  </script>
+</body>
+</html>
