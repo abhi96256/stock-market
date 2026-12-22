@@ -66,7 +66,7 @@ class OptimizeRequest(BaseModel):
     risk_style: str = "balanced"  # "scalp", "balanced", "swing"
     brokerage_pct: float = 0.03
     slippage_pct: float = 0.02
-    min_oos_trades: int = 15
+    min_oos_trades: int = 30
     csv_text: str = ""
     filename: str = ""
 
@@ -277,6 +277,7 @@ def api_optimize(req: OptimizeRequest) -> dict:
                 "avg_win_pct": c.avg_win_pct,
                 "avg_loss_pct": c.avg_loss_pct,
                 "verdict": c.verdict,
+                "pine_script": c.pine_script,
             }
             for c in candidates
         ],

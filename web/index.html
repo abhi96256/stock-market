@@ -387,9 +387,9 @@
           <div class="field">
             <label>Risk Style</label>
             <select id="opt-risk">
-              <option value="scalp">Scalp (15–25 pts SL)</option>
-              <option value="balanced" selected>Balanced (25–50 pts SL)</option>
-              <option value="swing">Swing (50–100 pts SL)</option>
+              <option value="scalp">Scalp (SL 15–25 | Target 30–50 pts)</option>
+              <option value="balanced" selected>Balanced (SL 25–50 | Target 50–120 pts)</option>
+              <option value="swing">Swing (SL 50–100 | Target 100–220 pts)</option>
             </select>
           </div>
           <div class="field">
@@ -399,10 +399,6 @@
           <div class="field">
             <label>Slippage (%)</label>
             <input id="opt-slip" type="number" step="0.01" value="0.02" style="width:85px" />
-          </div>
-          <div class="field">
-            <label>Min Test Trades</label>
-            <input id="opt-min" type="number" step="5" value="15" style="width:90px" />
           </div>
           <button class="btn" id="btn-opt" onclick="runOptimizer()">Find Best Conditions</button>
         </div>
@@ -416,11 +412,11 @@
             <tr>
               <th>Strategy &amp; Exact Condition</th><th>Side</th><th>TF</th><th>SL / TGT (Pts)</th>
               <th>Train PnL</th><th>Test Trades</th><th>Test Win%</th>
-              <th>Test PnL</th><th>Test PF</th><th>Max DD</th><th>Avg Win / Loss</th><th>Verdict</th>
+              <th>Test PnL</th><th>Test PF</th><th>Max DD</th><th>Avg Win / Loss</th><th>Verdict</th><th>TradingView</th>
             </tr>
           </thead>
           <tbody id="opt-body">
-            <tr><td colspan="12" style="color:var(--muted)">Click "Find Best Conditions" to auto-search...</td></tr>
+            <tr><td colspan="13" style="color:var(--muted)">Click "Find Best Conditions" to auto-search...</td></tr>
           </tbody>
         </table>
       </div>
@@ -748,6 +744,21 @@
       return '<span class="badge b-short">NO_EDGE</span>';
     }
 
+    let _optPines = [];
+
+    async function copyPine(idx, btn) {
+      const code = _optPines[idx] || '';
+      if (!code) return;
+      await navigator.clipboard.writeText(code);
+      const old = btn.textContent;
+      btn.textContent = 'Copied ✓';
+      btn.style.background = 'var(--green)';
+      setTimeout(() => {
+        btn.textContent = old;
+        btn.style.background = '';
+      }, 1600);
+    }
+
     async function runOptimizer() {
       const btn = document.getElementById('btn-opt');
       const status = document.getElementById('opt-status');
@@ -772,7 +783,7 @@
             risk_style: document.getElementById('opt-risk').value,
             brokerage_pct: parseFloat(document.getElementById('opt-brok').value),
             slippage_pct: parseFloat(document.getElementById('opt-slip').value),
-            min_oos_trades: parseInt(document.getElementById('opt-min').value, 10),
+            min_oos_trades: 30,
             csv_text: csvText,
             filename
           })
@@ -780,13 +791,17 @@
         if (!res.ok) throw new Error(await res.text());
         const d = await res.json();
         const items = d.candidates || [];
+        _optPines = items.map(c => c.pine_script || '');
         if (items.length) {
           const top = items[0];
           bestBox.style.display = 'block';
           bestBox.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:10px">
               <strong style="font-size:15px">#1 Best Condition Found: ${top.name} (${top.side} | ${top.timeframe})</strong>
-              ${verdictBadge(top.verdict)}
+              <div style="display:flex; gap:8px; align-items:center">
+                <button class="btn-sm" style="background:var(--accent);color:#fff" onclick="copyPine(0, this)">Copy Pine Script</button>
+                ${verdictBadge(top.verdict)}
+              </div>
             </div>
             <div style="font-size:13px; color:var(--text); margin-bottom:6px"><strong>Exact Rule:</strong> ${top.conditions_text}</div>
             <div style="font-size:13px; color:var(--muted)">
@@ -797,7 +812,7 @@
             </div>
           `;
         }
-        document.getElementById('opt-body').innerHTML = items.map(c => `
+        document.getElementById('opt-body').innerHTML = items.map((c, idx) => `
           <tr>
             <td><strong>${c.name}</strong><div style="font-size:11px; color:var(--muted)">${c.conditions_text}</div></td>
             <td>${actionBadge(c.side)}</td>
@@ -811,8 +826,9 @@
             <td>${c.oos_max_dd_pct}%</td>
             <td><span class="pos">${c.avg_win_pct}%</span> / <span class="neg">${c.avg_loss_pct}%</span></td>
             <td>${verdictBadge(c.verdict)}</td>
+            <td><button class="btn-sm" style="background:var(--accent);color:#fff" onclick="copyPine(${idx}, this)">Copy Pine</button></td>
           </tr>
-        `).join('') || '<tr><td colspan="12">No strategies met minimum trade count.</td></tr>';
+        `).join('') || '<tr><td colspan="13">No strategies met minimum trade count.</td></tr>';
         status.textContent = `Optimization complete on ${d.symbol} (total cost=${d.cost_pct}% per round-trip).`;
       } catch (e) {
         status.textContent = 'Error: ' + e.message;
