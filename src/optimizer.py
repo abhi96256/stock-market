@@ -32,6 +32,7 @@ class CandidateResult:
 
 _PINE_CONDITIONS: dict[str, str] = {
     "EMA9/21 Cross + VWAP + MACD>0": "ta.crossover(ema9, ema21) and close > vwapVal and macdLine > 0",
+    "EMA9/21 Cross + VWAP Pro (ADX>20)": "ta.crossover(ema9, ema21) and close > vwapVal and adxVal > 20 and rsiVal > 50 and rsiVal < 65",
     "EMA9/21 Cross + VWAP + MACD>10": "ta.crossover(ema9, ema21) and close > vwapVal and macdLine > 10",
     "MACD Cross + Trend Pro (ADX>20)": "ta.crossover(macdLine, sigLine) and ema21 > ema50 and close > vwapVal and adxVal > 20 and rsiVal > 50 and rsiVal < 65",
     "MACD Signal Cross + Trend": "ta.crossover(macdLine, sigLine) and ema21 > ema50 and close > vwapVal",
@@ -41,6 +42,7 @@ _PINE_CONDITIONS: dict[str, str] = {
     "Order Flow: Positive Delta + VWAP": "closePos > 0.70 and volRatio > 1.3 and delta3 > 0 and close > vwapVal",
     "Order Flow: Absorption Reversal": "volRatio > 1.8 and closePos > 0.65 and close > open",
     "EMA9/21 Bear Cross + Below VWAP": "ta.crossunder(ema9, ema21) and close < vwapVal and macdLine < 0",
+    "EMA9/21 Bear Cross Pro (ADX>20)": "ta.crossunder(ema9, ema21) and close < vwapVal and adxVal > 20 and rsiVal > 35 and rsiVal < 50",
     "MACD Bear Cross + Downtrend": "ta.crossunder(macdLine, sigLine) and ema21 < ema50 and close < vwapVal",
     "Volume Breakdown + Below VWAP": "close < low[1] and volRatio > 1.5 and close < vwapVal",
     "Overbought Rejection (RSI>70 + BB)": "rsiVal > 70 and close > bbHigh",
@@ -227,6 +229,7 @@ def _build_strategy_masks(frame: pd.DataFrame, side_filter: str) -> list[tuple[s
 
     all_strats = [
         ("EMA9/21 Cross + VWAP + MACD>0", "LONG", 1, "EMA(9) crosses above EMA(21) AND Close > VWAP AND MACD > 0", (cross_up & (c > vwap) & (macd > 0)).to_numpy()),
+        ("EMA9/21 Cross + VWAP Pro (ADX>20)", "LONG", 1, "EMA(9) cross > EMA(21) AND Close>VWAP AND ADX>20 AND RSI 50-65", (cross_up & (c > vwap) & (adx14 > 20) & (rsi > 50) & (rsi < 65)).to_numpy()),
         ("EMA9/21 Cross + VWAP + MACD>10", "LONG", 1, "EMA(9) crosses above EMA(21) AND Close > VWAP AND MACD > 10", (cross_up & (c > vwap) & (macd > 10)).to_numpy()),
         ("MACD Cross + Trend Pro (ADX>20)", "LONG", 1, "MACD > Signal Cross AND EMA(21)>EMA(50) AND Close>VWAP AND ADX>20 AND RSI 50-65", (macd_up & (e21 > e50) & (c > vwap) & (adx14 > 20) & (rsi > 50) & (rsi < 65)).to_numpy()),
         ("MACD Signal Cross + Trend", "LONG", 1, "MACD crosses above Signal AND EMA(21) > EMA(50) AND Close > VWAP", (macd_up & (e21 > e50) & (c > vwap)).to_numpy()),
@@ -236,6 +239,7 @@ def _build_strategy_masks(frame: pd.DataFrame, side_filter: str) -> list[tuple[s
         ("Order Flow: Positive Delta + VWAP", "LONG", 1, "Buy Pressure > 70% AND Vol > 1.3x Avg AND 3-Bar Delta > 0 AND Close > VWAP", ((cpos > 0.70) & (vol_r > 1.3) & (delta3 > 0) & (c > vwap)).to_numpy()),
         ("Order Flow: Absorption Reversal", "LONG", 1, "Vol Spike > 1.8x Avg AND Long Lower Wick (ClosePos>65%) AND Green Candle", ((vol_r > 1.8) & (cpos > 0.65) & (c > o)).to_numpy()),
         ("EMA9/21 Bear Cross + Below VWAP", "SHORT", -1, "EMA(9) crosses below EMA(21) AND Close < VWAP AND MACD < 0", (cross_dn & (c < vwap) & (macd < 0)).to_numpy()),
+        ("EMA9/21 Bear Cross Pro (ADX>20)", "SHORT", -1, "EMA(9) cross < EMA(21) AND Close<VWAP AND ADX>20 AND RSI 35-50", (cross_dn & (c < vwap) & (adx14 > 20) & (rsi > 35) & (rsi < 50)).to_numpy()),
         ("MACD Bear Cross + Downtrend", "SHORT", -1, "MACD crosses below Signal AND EMA(21) < EMA(50) AND Close < VWAP", (macd_dn & (e21 < e50) & (c < vwap)).to_numpy()),
         ("Volume Breakdown + Below VWAP", "SHORT", -1, "Close < Prev Low AND Volume > 1.5x Avg AND Close < VWAP", ((c < frame["Low"].shift(1)) & (vol_r > 1.5) & (c < vwap)).to_numpy()),
         ("Overbought Rejection (RSI>70 + BB)", "SHORT", -1, "RSI(14) > 70 AND Close > Upper Bollinger Band(20, 2)", ((rsi > 70) & (c > bb_high)).to_numpy()),
@@ -261,6 +265,7 @@ def optimize_strategies(
     risk_grids = {
         "scalp": [(15.0, 30.0), (20.0, 40.0), (25.0, 50.0)],
         "balanced": [(25.0, 50.0), (35.0, 75.0), (50.0, 120.0)],
+        "high_wr": [(60.0, 60.0), (80.0, 80.0), (100.0, 100.0)],
         "swing": [(50.0, 100.0), (75.0, 150.0), (100.0, 220.0)],
     }
     sl_tgt_grid = risk_grids.get(risk_style, risk_grids["balanced"])
