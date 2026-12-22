@@ -154,18 +154,21 @@
 <body>
   <aside class="sidebar">
     <div class="brand">Algo<span>CRM</span> 1H/4H</div>
-    <button class="nav-btn active" onclick="showTab('scan', this)">Watchlist Scanner</button>
-    <button class="nav-btn" onclick="showTab('backtest', this)">Backtest Lab</button>
-    <button class="nav-btn" onclick="showTab('rule', this)">Rule Strategy (EMA/VWAP)</button>
+    <button class="nav-btn" style="display:none" onclick="showTab('scan', this)">Watchlist Scanner</button>
+    <button class="nav-btn" style="display:none" onclick="showTab('backtest', this)">Backtest Lab</button>
+    <button class="nav-btn active" onclick="showTab('rule', this)">Rule Strategy (EMA/VWAP)</button>
     <button class="nav-btn" onclick="showTab('opt', this)">Strategy Optimizer</button>
-    <button class="nav-btn" onclick="showTab('signal', this)">Live Signal</button>
-    <button class="nav-btn" onclick="showTab('logs', this)">Paper Trade Journal</button>
-    <button class="nav-btn" onclick="showTab('breakeven', this)">Breakeven Math</button>
+    <button class="nav-btn" style="display:none" onclick="showTab('signal', this)">Live Signal</button>
+    <button class="nav-btn" style="display:none" onclick="showTab('logs', this)">Paper Trade Journal</button>
+    <button class="nav-btn" style="display:none" onclick="showTab('breakeven', this)">Breakeven Math</button>
+    <div style="margin-top:auto; padding:10px; font-size:11px; color:var(--muted); border-top:1px solid var(--border)">
+      Educational &amp; Backtesting Tool Only
+    </div>
   </aside>
 
   <main class="main">
     <!-- MODULE 1: SCANNER -->
-    <section id="tab-scan" class="section active">
+    <section id="tab-scan" class="section">
       <div class="header">
         <div>
           <h1>Watchlist Scanner</h1>
@@ -272,7 +275,7 @@
     </section>
 
     <!-- MODULE 2B: RULE STRATEGY (EMA9/21 + VWAP + MACD) -->
-    <section id="tab-rule" class="section">
+    <section id="tab-rule" class="section active">
       <div class="header">
         <div>
           <h1>Rule Strategy (EMA 9/21 + VWAP + MACD)</h1>
