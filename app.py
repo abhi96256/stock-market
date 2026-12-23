@@ -11,6 +11,7 @@ from src.costs import calculate_breakeven_accuracy
 from src.data_loader import load_market_data, parse_csv_ohlcv
 from src.engine import evaluate_dataframe, evaluate_symbol, scan_watchlist
 from src.optimizer import optimize_strategies
+from src.order_flow import optimize_order_flow, run_order_flow_backtest
 from src.paper_logger import log_paper_signal
 from src.rule_strategy import run_rule_backtest
 
@@ -67,6 +68,21 @@ class OptimizeRequest(BaseModel):
     brokerage_pct: float = 0.03
     slippage_pct: float = 0.02
     min_oos_trades: int = 30
+    csv_text: str = ""
+    filename: str = ""
+
+
+class OrderFlowRequest(BaseModel):
+    symbol: str = "^NSEI"
+    timeframe: str = "15min"
+    condition: str = "pos_delta_vwap"
+    min_imbalance_pct: float = 35.0
+    min_vol_ratio: float = 1.3
+    stop_loss_val: float = 50.0
+    target_val: float = 100.0
+    sl_tgt_unit: str = "points"
+    brokerage_pct: float = 0.03
+    slippage_pct: float = 0.02
     csv_text: str = ""
     filename: str = ""
 
@@ -236,6 +252,62 @@ def api_rule_backtest(req: RuleBacktestRequest) -> dict:
     }
 
 
+class OrderFlowOptimizeRequest(BaseModel):
+    symbol: str = "^NSEI"
+    timeframe: str = "all"
+    condition: str = "all"
+    brokerage_pct: float = 0.03
+    slippage_pct: float = 0.02
+    csv_text: str = ""
+    filename: str = ""
+
+
+@app.post("/api/order-flow-optimize")
+def api_order_flow_optimize(req: OrderFlowOptimizeRequest) -> dict:
+    if req.csv_text.strip():
+        df = parse_csv_ohlcv(req.csv_text, resample_to="as_is")
+        label = req.filename or "uploaded.csv"
+        tfs = ("3min", "5min", "15min", "30min", "1h") if req.timeframe == "all" else (req.timeframe,)
+    else:
+        df, _ = load_market_data(req.symbol, period="730d", timeframe="1h", source="auto")
+        label = req.symbol
+        tfs = ("1h", "4h") if req.timeframe == "all" else (req.timeframe if req.timeframe in ("1h", "4h", "1d") else "1h",)
+
+    total_cost_frac = max(0.0, (req.brokerage_pct + req.slippage_pct) / 100.0)
+    candidates = optimize_order_flow(
+        df_raw=df,
+        round_trip_cost=total_cost_frac,
+        timeframes=tfs,
+        condition_filter=req.condition,
+    )
+    return {
+        "symbol": label,
+        "cost_pct": round(total_cost_frac * 100.0, 3),
+        "candidates": [
+            {
+                "condition": c.condition,
+                "strategy_name": c.strategy_name,
+                "side": c.side,
+                "timeframe": c.timeframe,
+                "min_imbalance_pct": c.min_imbalance_pct,
+                "min_vol_ratio": c.min_vol_ratio,
+                "sl_points": c.sl_points,
+                "target_points": c.target_points,
+                "rule_text": c.rule_text,
+                "train_pnl_pct": c.train_pnl_pct,
+                "oos_trades": c.oos_trades,
+                "oos_win_rate_pct": c.oos_win_rate_pct,
+                "oos_pnl_pct": c.oos_pnl_pct,
+                "oos_profit_factor": c.oos_profit_factor,
+                "oos_max_dd_pct": c.oos_max_dd_pct,
+                "verdict": c.verdict,
+                "pine_script": c.pine_script,
+            }
+            for c in candidates
+        ],
+    }
+
+
 @app.post("/api/optimize")
 def api_optimize(req: OptimizeRequest) -> dict:
     if req.csv_text.strip():
@@ -276,6 +348,103 @@ def api_optimize(req: OptimizeRequest) -> dict:
                 "oos_max_dd_pct": c.oos_max_dd_pct,
                 "avg_win_pct": c.avg_win_pct,
                 "avg_loss_pct": c.avg_loss_pct,
+                "verdict": c.verdict,
+                "pine_script": c.pine_script,
+            }
+            for c in candidates
+        ],
+    }
+
+
+@app.post("/api/order-flow-backtest")
+def api_order_flow_backtest(req: OrderFlowRequest) -> dict:
+    if req.csv_text.strip():
+        df = parse_csv_ohlcv(req.csv_text, resample_to=req.timeframe)
+        label = req.filename or "uploaded.csv"
+    else:
+        tf = req.timeframe if req.timeframe in ("1h", "4h", "1d") else "1h"
+        df, _ = load_market_data(req.symbol, period="730d", timeframe=tf, source="auto")
+        label = req.symbol
+
+    total_cost_frac = max(0.0, (req.brokerage_pct + req.slippage_pct) / 100.0)
+    res = run_order_flow_backtest(
+        df=df,
+        timeframe=req.timeframe,
+        condition=req.condition,
+        min_imbalance_pct=req.min_imbalance_pct,
+        min_vol_ratio=req.min_vol_ratio,
+        stop_loss_val=req.stop_loss_val,
+        target_val=req.target_val,
+        sl_tgt_unit=req.sl_tgt_unit,
+        round_trip_cost=total_cost_frac,
+    )
+    return {
+        "symbol": label,
+        "timeframe": res.timeframe,
+        "strategy_name": res.strategy_name,
+        "side": res.side,
+        "has_true_orderbook": res.has_true_orderbook,
+        "total_bars": res.total_bars,
+        "total_trades": res.total_trades,
+        "winning_trades": res.winning_trades,
+        "win_rate_pct": res.win_rate_pct,
+        "total_net_return_pct": res.total_net_return_pct,
+        "profit_factor": res.profit_factor,
+        "max_drawdown_pct": res.max_drawdown_pct,
+        "latest_values": res.latest_values,
+        "equity_curve": res.equity_curve,
+        "recent_trades": res.recent_trades,
+    }
+
+
+class OrderFlowOptimizeRequest(BaseModel):
+    symbol: str = "^NSEI"
+    timeframe: str = "all"
+    condition: str = "all"
+    brokerage_pct: float = 0.03
+    slippage_pct: float = 0.02
+    csv_text: str = ""
+    filename: str = ""
+
+
+@app.post("/api/order-flow-optimize")
+def api_order_flow_optimize(req: OrderFlowOptimizeRequest) -> dict:
+    if req.csv_text.strip():
+        df = parse_csv_ohlcv(req.csv_text, resample_to="as_is")
+        label = req.filename or "uploaded.csv"
+        tfs = ("3min", "5min", "15min", "30min", "1h") if req.timeframe == "all" else (req.timeframe,)
+    else:
+        df, _ = load_market_data(req.symbol, period="730d", timeframe="1h", source="auto")
+        label = req.symbol
+        tfs = ("1h", "4h") if req.timeframe == "all" else (req.timeframe if req.timeframe in ("1h", "4h", "1d") else "1h",)
+
+    total_cost_frac = max(0.0, (req.brokerage_pct + req.slippage_pct) / 100.0)
+    candidates = optimize_order_flow(
+        df_raw=df,
+        round_trip_cost=total_cost_frac,
+        timeframes=tfs,
+        condition_filter=req.condition,
+    )
+    return {
+        "symbol": label,
+        "cost_pct": round(total_cost_frac * 100.0, 3),
+        "candidates": [
+            {
+                "condition": c.condition,
+                "strategy_name": c.strategy_name,
+                "side": c.side,
+                "timeframe": c.timeframe,
+                "min_imbalance_pct": c.min_imbalance_pct,
+                "min_vol_ratio": c.min_vol_ratio,
+                "sl_points": c.sl_points,
+                "target_points": c.target_points,
+                "rule_text": c.rule_text,
+                "train_pnl_pct": c.train_pnl_pct,
+                "oos_trades": c.oos_trades,
+                "oos_win_rate_pct": c.oos_win_rate_pct,
+                "oos_pnl_pct": c.oos_pnl_pct,
+                "oos_profit_factor": c.oos_profit_factor,
+                "oos_max_dd_pct": c.oos_max_dd_pct,
                 "verdict": c.verdict,
                 "pine_script": c.pine_script,
             }
